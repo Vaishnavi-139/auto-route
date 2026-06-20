@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Driver Platform - AutoRoute</title>
+    <meta name="description" content="Join AutoRoute as a driver to optimize your routes, increase earnings, and access valuable demand insights. Register your vehicle and start earning more today.">
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Core Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <style>
+        :root {
+            --primary: #0D4F4C;
+            --secondary: #FF6B35;
+            --accent: #F7D060;
+            --neutral: #2C3E50;
+            --bg: #FAFAFA;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #FAFAFA 0%, #F5F5F5 100%);
+        }
+        
+        .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        
+        .nav-blur {
+            backdrop-filter: blur(10px);
+            background: rgba(255, 255, 255, 0.9);
+        }
+        
+        .hero-bg {
+            background: linear-gradient(rgba(13, 79, 76, 0.8), rgba(13, 79, 76, 0.9)), url('resources/driver-profile.jpg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+        
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), #0a3d3a);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(13, 79, 76, 0.3);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, var(--secondary), #e55a2b);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(255, 107, 53, 0.3);
+        }
+        
+        .map-container {
+            height: 400px;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .scroll-reveal {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        
+        .scroll-reveal.revealed {
+            opacity: 1;
+            transform: translateY(0);
+            transition: all 0.6s ease;
+        }
+        
+        .form-step {
+            display: none;
+        }
+        
+        .form-step.active {
+            display: block;
+        }
+        
+        .progress-bar {
+            height: 6px;
+            background: #e5e7eb;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #0D4F4C, #0a3d3a);
+            transition: width 0.3s ease;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #ffffff, #f8fafc);
+            border: 1px solid #e2e8f0;
+        }
+        
+        .earnings-display {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+        }
+        
+        @media (max-width: 768px) {
+            .hero-bg {
+                background-attachment: scroll;
+            }
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 nav-blur border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-2">
+                    <div class="w-8 h-8 bg-gradient-to-r from-teal-600 to-teal-700 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-sm">AR</span>
+                    </div>
+                    <span class="font-display font-bold text-xl text-gray-800">AutoRoute</span>
+                </div>
+                
+                <div class="hidden md:flex items-center space-x-8">
+                    <a href="index.html" class="text-gray-700 hover:text-teal-600 transition-colors font-medium">Discover</a>
+                    <a href="routes.html" class="text-gray-700 hover:text-teal-600 transition-colors font-medium">Routes</a>
+                    <a href="#" class="text-teal-600 font-medium">Drivers</a>
+                    <button class="btn-primary text-white px-6 py-2 rounded-lg font-medium">Get Started</button>
+                </div>
+                
+                <div class="md:hidden">
+                    <button id="mobile-menu-btn" class="text-gray-700 hover:text-teal-600">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero-bg min-h-screen flex items-center pt-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+            <div class="grid lg:grid-cols-2 gap-12 items-center">
+                <div class="text-white">
+                    <h1 class="font-display font-bold text-4xl md:text-6xl mb-6 leading-tight">
+                        Boost Your Earnings with
+                        <br><span class="text-yellow-300">Smart Insights</span>
+                    </h1>
+                    <p class="text-xl md:text-2xl mb-8 text-gray-200 leading-relaxed">
+                        Join thousands of auto drivers who are earning more through optimized routes, 
+                        demand predictions, and community-driven recommendations.
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-4">
+                        <button id="start-registration" class="btn-secondary text-white px-8 py-4 rounded-lg font-semibold text-lg">
+                            Start Registration
+                        </button>
+                        <button class="border-2 border-white text-white px-8 py-4 rounded-lg font-semibold text-lg hover:bg-white hover:text-teal-700 transition-all">
+                            Learn More
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="relative">
+                    <div class="bg-white rounded-2xl p-8 shadow-2xl">
+                        <h3 class="font-semibold text-2xl text-gray-800 mb-6">Driver Benefits</h3>
+                        <div class="space-y-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
+                                    <span class="text-green-600">💰</span>
+                                </div>
+                                <div>
+                                    <div class="font-medium text-gray-800">Increase Earnings by 40%</div>
+                                    <div class="text-sm text-gray-600">Optimized routes and demand insights</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                                    <span class="text-blue-600">📊</span>
+                                </div>
+                                <div>
+                                    <div class="font-medium text-gray-800">Real-time Demand Data</div>
+                                    <div class="text-sm text-gray-600">Know where passengers need you most</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <div class="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center">
+                                    <span class="text-orange-600">🎯</span>
+                                </div>
+                                <div>
+                                    <div class="font-medium text-gray-800">Route Optimization</div>
+                                    <div class="text-sm text-gray-600">AI-powered route suggestions</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <div class="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
+                                    <span class="text-purple-600">👥</span>
+                                </div>
+                                <div>
+                                    <div class="font-medium text-gray-800">Community Support</div>
+                                    <div class="text-sm text-gray-600">Connect with fellow drivers</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Registration Form -->
+    <section id="registration-section" class="py-20 bg-white hidden">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="bg-white rounded-2xl shadow-xl p-8">
+                <!-- Progress Bar -->
+                <div class="mb-8">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-sm font-medium text-gray-600">Registration Progress</span>
+                        <span id="progress-text" class="text-sm font-medium text-gray-600">Step 1 of 4</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div id="progress-fill" class="progress-fill" style="width: 25%"></div>
+                    </div>
+                </div>
+
+                <!-- Step 1: Personal Information -->
+                <div id="step-1" class="form-step active">
+                    <h2 class="font-display font-bold text-2xl text-gray-800 mb-6">Personal Information</h2>
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
+                            <input type="text" id="driver-name" placeholder="Enter your full name" 
+                                   class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Phone Number</label>
+                            <input type="tel" id="driver-phone" placeholder="Enter your phone number" 
+                                   class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
+                            <input type="email" id="driver-email" placeholder="Enter your email" 
+                                   class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Experience (Years)</label>
+                            <select id="driver-experience" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                                <option value="">Select experience</option>
+                                <option value="0-1">0-1 years</option>
+                                <option value="2-5">2-5 years</option>
+                                <option value="5-10">5-10 years</option>
+                                <option value="10+">10+ years</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex justify-end mt-8">
+                        <button id="next-step-1" class="btn-primary text-white px-8 py-3 rounded-lg font-semibold">
+                            Next Step
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Vehicle Information -->
+                <div id="step-2" class="form-step">
+                    <h2 class="font-display font-bold text-2xl text-gray-800 mb-6">Vehicle Information</h2>
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Vehicle Type</label>
+                            <select id="vehicle-type" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                                <option value="">Select vehicle type</option>
+                                <option value="auto">Auto Rickshaw</option>
+                                <option value="e-auto">E-Rickshaw</option>
+                                <option value="tempo">Tempo</option>
+                                <option value="van">Van</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Vehicle Number</label>
+                            <input type="text" id="vehicle-number" placeholder="e.g., DL-01-AB-1234" 
+                                   class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Fuel Type</label>
+                            <select id="fuel-type" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                                <option value="">Select fuel type</option>
+                                <option value="petrol">Petrol</option>
+                                <option value="diesel">Diesel</option>
+                                <option value="cng">CNG</option>
+                                <option value="electric">Electric</option>
+                                <option value="lpg">LPG</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Seating Capacity</label>
+                            <select id="seating-capacity" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                                <option value="">Select capacity</option>
+                                <option value="3">3 passengers</option>
+                                <option value="4">4 passengers</option>
+                                <option value="6">6 passengers</option>
+                                <option value="8">8+ passengers</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex justify-between mt-8">
+                        <button id="prev-step-2" class="bg-gray-100 text-gray-700 px-8 py-3 rounded-lg font-semibold hover:bg-gray-200 transition-colors">
+                            Previous
+                        </button>
+                        <button id="next-step-2" class="btn-primary text-white px-8 py-3 rounded-lg font-semibold">
+                            Next Step
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 3: Operating Areas -->
+                <div id="step-3" class="form-step">
+                    <h2 class="font-display font-bold text-2xl text-gray-800 mb-6">Operating Areas</h2>
+                    <div class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Primary Operating City</label>
+                            <select id="primary-city" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                                <option value="">Select city</option>
+                                <option value="delhi">Delhi</option>
+                                <option value="mumbai">Mumbai</option>
+                                <option value="bangalore">Bangalore</option>
+                                <option value="kolkata">Kolkata</option>
+                                <option value="chennai">Chennai</option>
+                                <option value="hyderabad">Hyderabad</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Preferred Routes/Areas</label>
+                            <textarea id="preferred-routes" rows="4" placeholder="List your preferred operating areas or routes (e.g., Connaught Place to India Gate, Karol Bagh to Rajiv Chowk)" 
+                                      class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Operating Hours</label>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs text-gray-600 mb-1">Start Time</label>
+                                    <input type="time" id="start-time" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-gray-600 mb-1">End Time</label>
+                                    <input type="time" id="end-time" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-between mt-8">
+                        <button id="prev-step-3" class="bg-gray-100 text-gray-700 px-8 py-3 rounded-lg font-semibold hover:bg-gray-200 transition-colors">
+                            Previous
+                        </button>
+                        <button id="next-step-3" class="btn-primary text-white px-8 py-3 rounded-lg font-semibold">
+                            Next Step
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 4: Final Review -->
+                <div id="step-4" class="form-step">
+                    <h2 class="font-display font-bold text-2xl text-gray-800 mb-6">Review & Submit</h2>
+                    <div class="bg-gray-50 rounded-lg p-6 mb-6">
+                        <h3 class="font-semibold text-lg mb-4 text-gray-800">Registration Summary</h3>
+                        <div id="registration-summary" class="space-y-2 text-sm text-gray-600">
+                            <!-- Summary will be populated by JavaScript -->
+                        </div>
+                    </div>
+                    <div class="flex items-center mb-6">
+                        <input type="checkbox" id="terms-agreement" class="w-4 h-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                        <label for="terms-agreement" class="ml-2 text-sm text-gray-700">
+                            I agree to the <a href="#" class="text-teal-600 hover:text-teal-700">Terms of Service</a> and <a href="#" class="text-teal-600 hover:text-teal-700">Privacy Policy</a>
+                        </label>
+                    </div>
+                    <div class="flex justify-between">
+                        <button id="prev-step-4" class="bg-gray-100 text-gray-700 px-8 py-3 rounded-lg font-semibold hover:bg-gray-200 transition-colors">
+                            Previous
+                        </button>
+                        <button id="submit-registration" class="btn-secondary text-white px-8 py-3 rounded-lg font-semibold">
+                            Complete Registration
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Driver Dashboard -->
+    <section id="dashboard-section" class="py-20 bg-gray-50 hidden">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12 scroll-reveal">
+                <h2 class="font-display font-bold text-3xl md:text-4xl text-gray-800 mb-4">
+                    Your Driver Dashboard
+                </h2>
+                <p class="text-xl text-gray-600">
+                    Monitor your performance, track earnings, and optimize your routes
+                </p>
+            </div>
+            
+            <!-- Stats Cards -->
+            <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+                <div class="stat-card rounded-xl p-6 shadow-lg scroll-reveal card-hover">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">Today's Earnings</p>
+                            <p class="text-2xl font-bold text-gray-800">₹1,250</p>
+                        </div>
+                        <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                            <span class="text-green-600 text-xl">💰</span>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <span class="text-sm text-green-600">↗ +12% from yesterday</span>
+                    </div>
+                </div>
+                
+                <div class="stat-card rounded-xl p-6 shadow-lg scroll-reveal card-hover">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">Trips Completed</p>
+                            <p class="text-2xl font-bold text-gray-800">28</p>
+                        </div>
+                        <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                            <span class="text-blue-600 text-xl">🚗</span>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <span class="text-sm text-blue-600">↗ +5 from yesterday</span>
+                    </div>
+                </div>
+                
+                <div class="stat-card rounded-xl p-6 shadow-lg scroll-reveal card-hover">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">Average Rating</p>
+                            <p class="text-2xl font-bold text-gray-800">4.8</p>
+                        </div>
+                        <div class="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center">
+                            <span class="text-yellow-600 text-xl">⭐</span>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <span class="text-sm text-yellow-600">↑ +0.2 this week</span>
+                    </div>
+                </div>
+                
+                <div class="stat-card rounded-xl p-6 shadow-lg scroll-reveal card-hover">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">Fuel Efficiency</p>
+                            <p class="text-2xl font-bold text-gray-800">18.5</p>
+                        </div>
+                        <div class="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center">
+                            <span class="text-orange-600 text-xl">⛽</span>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <span class="text-sm text-orange-600">km/liter</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Content -->
+            <div class="grid lg:grid-cols-3 gap-8">
+                <!-- Demand Heatmap -->
+                <div class="lg:col-span-2">
+                    <div class="bg-white rounded-xl p-6 shadow-lg scroll-reveal">
+                        <h3 class="font-semibold text-xl mb-4 text-gray-800">Live Demand Heatmap</h3>
+                        <div id="demand-heatmap" class="map-container"></div>
+                        <div class="mt-4 flex items-center justify-between">
+                            <div class="flex items-center space-x-4">
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-4 h-4 bg-red-500 rounded"></div>
+                                    <span class="text-sm text-gray-600">High Demand</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-4 h-4 bg-yellow-500 rounded"></div>
+                                    <span class="text-sm text-gray-600">Medium Demand</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-4 h-4 bg-green-500 rounded"></div>
+                                    <span class="text-sm text-gray-600">Low Demand</span>
+                                </div>
+                            </div>
+                            <button class="text-teal-600 hover:text-teal-700 text-sm font-medium">
+                                Refresh Data
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Earnings Calculator -->
+                <div class="space-y-6">
+                    <div class="earnings-display rounded-xl p-6 shadow-lg scroll-reveal">
+                        <h3 class="font-semibold text-xl mb-4">Earnings Calculator</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Target Daily Earnings</label>
+                                <input type="number" id="target-earnings" value="1500" 
+                                       class="w-full px-3 py-2 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white placeholder-white placeholder-opacity-70">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Average Fare per Trip</label>
+                                <input type="number" id="avg-fare" value="25" 
+                                       class="w-full px-3 py-2 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white placeholder-white placeholder-opacity-70">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Operating Hours</label>
+                                <input type="number" id="operating-hours" value="10" 
+                                       class="w-full px-3 py-2 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white placeholder-white placeholder-opacity-70">
+                            </div>
+                            <button id="calculate-earnings" class="w-full bg-white text-teal-700 py-2 rounded-lg font-semibold hover:bg-gray-100 transition-colors">
+                                Calculate
+                            </button>
+                            <div id="earnings-result" class="mt-4 p-3 bg-white bg-opacity-20 rounded-lg">
+                                <div class="text-sm">Trips needed: <span id="trips-needed">60</span></div>
+                                <div class="text-sm">Trips per hour: <span id="trips-per-hour">6</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Route Suggestions -->
+                    <div class="bg-white rounded-xl p-6 shadow-lg scroll-reveal">
+                        <h3 class="font-semibold text-lg mb-4 text-gray-800">Route Suggestions</h3>
+                        <div class="space-y-3">
+                            <div class="p-3 bg-green-50 rounded-lg border border-green-200">
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <div class="font-medium text-sm text-green-800">High Demand Route</div>
+                                        <div class="text-xs text-green-600">Connaught Place → India Gate</div>
+                                    </div>
+                                    <div class="text-xs text-green-600">+40% earnings</div>
+                                </div>
+                            </div>
+                            <div class="p-3 bg-yellow-50 rounded-lg border border-yellow-200">
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <div class="font-medium text-sm text-yellow-800">Peak Hour Route</div>
+                                        <div class="text-xs text-yellow-600">Karol Bagh → Rajiv Chowk</div>
+                                    </div>
+                                    <div class="text-xs text-yellow-600">+25% earnings</div>
+                                </div>
+                            </div>
+                            <div class="p-3 bg-blue-50 rounded-lg border border-blue-200">
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <div class="font-medium text-sm text-blue-800">Short Route</div>
+                                        <div class="text-xs text-blue-600">Hauz Khas → Green Park</div>
+                                    </div>
+                                    <div class="text-xs text-blue-600">Quick trips</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="py-20 bg-gradient-to-r from-teal-600 to-teal-700">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <div class="scroll-reveal">
+                <h2 class="font-display font-bold text-3xl md:text-4xl text-white mb-6">
+                    Ready to Join Our Driver Community?
+                </h2>
+                <p class="text-xl text-teal-100 mb-8">
+                    Start your journey towards better earnings and smarter routes today
+                </p>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <button id="complete-registration-btn" class="bg-white text-teal-700 px-8 py-4 rounded-lg font-semibold text-lg hover:bg-gray-100 transition-colors">
+                        Complete Registration
+                    </button>
+                    <button class="border-2 border-white text-white px-8 py-4 rounded-lg font-semibold text-lg hover:bg-white hover:text-teal-700 transition-all">
+                        Contact Support
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <div class="flex items-center justify-center space-x-2 mb-4">
+                    <div class="w-8 h-8 bg-gradient-to-r from-teal-600 to-teal-700 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-sm">AR</span>
+                    </div>
+                    <span class="font-display font-bold text-xl">AutoRoute</span>
+                </div>
+                <p class="text-gray-400 mb-6">
+                    Empowering urban mobility through community-driven transport discovery
+                </p>
+                <div class="text-sm text-gray-500">
+                    © 2024 AutoRoute. Built for the future of urban transport in India.
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Driver Platform JavaScript
+        class DriverPlatform {
+            constructor() {
+                this.currentStep = 1;
+                this.totalSteps = 4;
+                this.registrationData = {};
+                this.map = null;
+                this.init();
+            }
+
+            init() {
+                this.setupEventListeners();
+                this.initializeScrollReveal();
+                this.initializeHeatmap();
+                this.setupEarningsCalculator();
+            }
+
+            setupEventListeners() {
+                // Registration flow
+                document.getElementById('start-registration').addEventListener('click', () => {
+                    this.showRegistration();
+                });
+
+                document.getElementById('complete-registration-btn').addEventListener('click', () => {
+                    this.showRegistration();
+                });
+
+                // Step navigation
+                for (let i = 1; i <= this.totalSteps; i++) {
+                    const nextBtn = document.getElementById(`next-step-${i}`);
+                    const prevBtn = document.getElementById(`prev-step-${i}`);
+
+                    if (nextBtn) {
+                        nextBtn.addEventListener('click', () => {
+                            this.nextStep();
+                        });
+                    }
+
+                    if (prevBtn) {
+                        prevBtn.addEventListener('click', () => {
+                            this.prevStep();
+                        });
+                    }
+                }
+
+                // Submit registration
+                document.getElementById('submit-registration').addEventListener('click', () => {
+                    this.submitRegistration();
+                });
+
+                // Mobile menu
+                const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+                if (mobileMenuBtn) {
+                    mobileMenuBtn.addEventListener('click', () => {
+                        console.log('Mobile menu clicked');
+                    });
+                }
+            }
+
+            showRegistration() {
+                document.getElementById('registration-section').classList.remove('hidden');
+                document.getElementById('dashboard-section').classList.add('hidden');
+                
+                // Scroll to registration section
+                document.getElementById('registration-section').scrollIntoView({
+                    behavior: 'smooth'
+                });
+            }
+
+            nextStep() {
+                if (this.validateCurrentStep()) {
+                    if (this.currentStep < this.totalSteps) {
+                        this.currentStep++;
+                        this.updateStepDisplay();
+                        this.updateProgress();
+                    }
+                }
+            }
+
+            prevStep() {
+                if (this.currentStep > 1) {
+                    this.currentStep--;
+                    this.updateStepDisplay();
+                    this.updateProgress();
+                }
+            }
+
+            validateCurrentStep() {
+                // Basic validation for each step
+                switch (this.currentStep) {
+                    case 1:
+                        const name = document.getElementById('driver-name').value;
+                        const phone = document.getElementById('driver-phone').value;
+                        return name && phone;
+                    case 2:
+                        const vehicleType = document.getElementById('vehicle-type').value;
+                        const vehicleNumber = document.getElementById('vehicle-number').value;
+                        return vehicleType && vehicleNumber;
+                    case 3:
+                        const city = document.getElementById('primary-city').value;
+                        return city;
+                    case 4:
+                        return document.getElementById('terms-agreement').checked;
+                    default:
+                        return true;
+                }
+            }
+
+            updateStepDisplay() {
+                // Hide all steps
+                document.querySelectorAll('.form-step').forEach(step => {
+                    step.classList.remove('active');
+                });
+
+                // Show current step
+                document.getElementById(`step-${this.currentStep}`).classList.add('active');
+
+                // Update progress text
+                document.getElementById('progress-text').textContent = `Step ${this.currentStep} of ${this.totalSteps}`;
+
+                // Update summary on final step
+                if (this.currentStep === 4) {
+                    this.updateRegistrationSummary();
+                }
+            }
+
+            updateProgress() {
+                const progress = (this.currentStep / this.totalSteps) * 100;
+                document.getElementById('progress-fill').style.width = `${progress}%`;
+            }
+
+            updateRegistrationSummary() {
+                const summary = document.getElementById('registration-summary');
+                const formData = this.collectFormData();
+                
+                summary.innerHTML = `
+                    <div><strong>Name:</strong> ${formData.name}</div>
+                    <div><strong>Phone:</strong> ${formData.phone}</div>
+                    <div><strong>Email:</strong> ${formData.email}</div>
+                    <div><strong>Vehicle:</strong> ${formData.vehicleType} - ${formData.vehicleNumber}</div>
+                    <div><strong>City:</strong> ${formData.city}</div>
+                    <div><strong>Operating Hours:</strong> ${formData.startTime} - ${formData.endTime}</div>
+                `;
+            }
+
+            collectFormData() {
+                return {
+                    name: document.getElementById('driver-name').value,
+                    phone: document.getElementById('driver-phone').value,
+                    email: document.getElementById('driver-email').value,
+                    experience: document.getElementById('driver-experience').value,
+                    vehicleType: document.getElementById('vehicle-type').value,
+                    vehicleNumber: document.getElementById('vehicle-number').value,
+                    fuelType: document.getElementById('fuel-type').value,
+                    seatingCapacity: document.getElementById('seating-capacity').value,
+                    city: document.getElementById('primary-city').value,
+                    routes: document.getElementById('preferred-routes').value,
+                    startTime: document.getElementById('start-time').value,
+                    endTime: document.getElementById('end-time').value
+                };
+            }
+
+            submitRegistration() {
+                if (!this.validateCurrentStep()) {
+                    this.showNotification('Please complete all required fields and accept the terms', 'error');
+                    return;
+                }
+
+                this.registrationData = this.collectFormData();
+                
+                // Simulate API call
+                this.showNotification('Submitting registration...', 'info');
+                
+                setTimeout(() => {
+                    document.getElementById('registration-section').classList.add('hidden');
+                    document.getElementById('dashboard-section').classList.remove('hidden');
+                    
+                    // Scroll to dashboard
+                    document.getElementById('dashboard-section').scrollIntoView({
+                        behavior: 'smooth'
+                    });
+                    
+                    this.showNotification('Registration successful! Welcome to AutoRoute.', 'success');
+                }, 2000);
+            }
+
+            initializeHeatmap() {
+                if (document.getElementById('demand-heatmap')) {
+                    this.map = L.map('demand-heatmap').setView([28.6139, 77.2090], 12);
+                    
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '© OpenStreetMap contributors'
+                    }).addTo(this.map);
+
+                    // Add demand heatmap points
+                    this.addDemandPoints();
+                }
+            }
+
+            addDemandPoints() {
+                const demandPoints = [
+                    { lat: 28.6139, lng: 77.2090, intensity: 0.9, label: 'Connaught Place - Very High' },
+                    { lat: 28.6200, lng: 77.2100, intensity: 0.7, label: 'India Gate - High' },
+                    { lat: 28.6500, lng: 77.2200, intensity: 0.5, label: 'Karol Bagh - Medium' },
+                    { lat: 28.5800, lng: 77.2000, intensity: 0.8, label: 'Hauz Khas - High' },
+                    { lat: 28.6300, lng: 77.2300, intensity: 0.3, label: 'Lajpat Nagar - Low' }
+                ];
+
+                demandPoints.forEach(point => {
+                    const color = point.intensity > 0.7 ? '#ef4444' : 
+                                 point.intensity > 0.5 ? '#f59e0b' : '#10b981';
+                    
+                    L.circleMarker([point.lat, point.lng], {
+                        color: color,
+                        fillColor: color,
+                        fillOpacity: 0.6,
+                        radius: point.intensity * 20
+                    }).addTo(this.map).bindPopup(point.label);
+                });
+            }
+
+            setupEarningsCalculator() {
+                const calculateBtn = document.getElementById('calculate-earnings');
+                if (calculateBtn) {
+                    calculateBtn.addEventListener('click', () => {
+                        this.calculateEarnings();
+                    });
+                }
+
+                // Auto-calculate on input change
+                ['target-earnings', 'avg-fare', 'operating-hours'].forEach(id => {
+                    const input = document.getElementById(id);
+                    if (input) {
+                        input.addEventListener('input', () => {
+                            this.calculateEarnings();
+                        });
+                    }
+                });
+            }
+
+            calculateEarnings() {
+                const targetEarnings = parseFloat(document.getElementById('target-earnings').value) || 0;
+                const avgFare = parseFloat(document.getElementById('avg-fare').value) || 0;
+                const operatingHours = parseFloat(document.getElementById('operating-hours').value) || 0;
+
+                if (targetEarnings && avgFare && operatingHours) {
+                    const tripsNeeded = Math.ceil(targetEarnings / avgFare);
+                    const tripsPerHour = Math.ceil(tripsNeeded / operatingHours);
+
+                    document.getElementById('trips-needed').textContent = tripsNeeded;
+                    document.getElementById('trips-per-hour').textContent = tripsPerHour;
+                }
+            }
+
+            initializeScrollReveal() {
+                const observerOptions = {
+                    threshold: 0.1,
+                    rootMargin: '0px 0px -50px 0px'
+                };
+
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            entry.target.classList.add('revealed');
+                        }
+                    });
+                }, observerOptions);
+
+                document.querySelectorAll('.scroll-reveal').forEach(el => {
+                    observer.observe(el);
+                });
+            }
+
+            showNotification(message, type = 'info') {
+                const notification = document.createElement('div');
+                notification.className = `fixed top-20 right-4 z-50 p-4 rounded-lg shadow-lg max-w-sm transform translate-x-full transition-transform duration-300 ${
+                    type === 'success' ? 'bg-green-500 text-white' : 
+                    type === 'error' ? 'bg-red-500 text-white' : 
+                    'bg-blue-500 text-white'
+                }`;
+                notification.textContent = message;
+                
+                document.body.appendChild(notification);
+                
+                setTimeout(() => {
+                    notification.style.transform = 'translateX(0)';
+                }, 100);
+                
+                setTimeout(() => {
+                    notification.style.transform = 'translateX(100%)';
+                    setTimeout(() => {
+                        document.body.removeChild(notification);
+                    }, 300);
+                }, 3000);
+            }
+        }
+
+        // Initialize when DOM is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            new DriverPlatform();
+        });
+    </script>
+</body>
+</html>

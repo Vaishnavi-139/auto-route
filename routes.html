@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Route Planning - AutoRoute</title>
+    <meta name="description" content="Plan your journey with multiple route options, real-time comparisons, and smart recommendations for shared autos and local transport.">
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Core Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <style>
+        :root {
+            --primary: #0D4F4C;
+            --secondary: #FF6B35;
+            --accent: #F7D060;
+            --neutral: #2C3E50;
+            --bg: #FAFAFA;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #FAFAFA 0%, #F5F5F5 100%);
+        }
+        
+        .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        
+        .nav-blur {
+            backdrop-filter: blur(10px);
+            background: rgba(255, 255, 255, 0.9);
+        }
+        
+        .map-container {
+            height: 500px;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .route-card {
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+        
+        .route-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+        }
+        
+        .route-card.selected {
+            border-color: #0D4F4C;
+            background: linear-gradient(135deg, #f0fdfa, #ccfbf1);
+        }
+        
+        .comparison-bar {
+            height: 8px;
+            border-radius: 4px;
+            background: linear-gradient(90deg, #ef4444 0%, #f59e0b 50%, #10b981 100%);
+            position: relative;
+        }
+        
+        .comparison-indicator {
+            position: absolute;
+            top: -2px;
+            width: 12px;
+            height: 12px;
+            background: white;
+            border: 2px solid #0D4F4C;
+            border-radius: 50%;
+            transition: left 0.3s ease;
+        }
+        
+        .scroll-reveal {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        
+        .scroll-reveal.revealed {
+            opacity: 1;
+            transform: translateY(0);
+            transition: all 0.6s ease;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), #0a3d3a);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(13, 79, 76, 0.3);
+        }
+        
+        .floating-search {
+            position: sticky;
+            top: 80px;
+            z-index: 40;
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 nav-blur border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-2">
+                    <div class="w-8 h-8 bg-gradient-to-r from-teal-600 to-teal-700 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-sm">AR</span>
+                    </div>
+                    <span class="font-display font-bold text-xl text-gray-800">AutoRoute</span>
+                </div>
+                
+                <div class="hidden md:flex items-center space-x-8">
+                    <a href="index.html" class="text-gray-700 hover:text-teal-600 transition-colors font-medium">Discover</a>
+                    <a href="#" class="text-teal-600 font-medium">Routes</a>
+                    <a href="drivers.html" class="text-gray-700 hover:text-teal-600 transition-colors font-medium">Drivers</a>
+                    <button class="btn-primary text-white px-6 py-2 rounded-lg font-medium">Get Started</button>
+                </div>
+                
+                <div class="md:hidden">
+                    <button id="mobile-menu-btn" class="text-gray-700 hover:text-teal-600">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="pt-24 pb-12 bg-gradient-to-r from-teal-50 to-blue-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center scroll-reveal">
+                <h1 class="font-display font-bold text-4xl md:text-5xl text-gray-800 mb-6">
+                    Plan Your Perfect Route
+                </h1>
+                <p class="text-xl text-gray-600 max-w-3xl mx-auto">
+                    Compare multiple transport options, get real-time availability, and choose the best route for your journey
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Route Planning Interface -->
+    <section class="py-12 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <!-- Search Interface -->
+            <div class="floating-search mb-8">
+                <div class="bg-white rounded-2xl shadow-lg p-6 scroll-reveal">
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">From</label>
+                            <input type="text" id="from-location" placeholder="Enter starting location..." 
+                                   class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent text-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">To</label>
+                            <input type="text" id="to-location" placeholder="Enter destination..." 
+                                   class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent text-lg">
+                        </div>
+                    </div>
+                    
+                    <div class="flex flex-col sm:flex-row gap-4 mt-6">
+                        <button id="search-routes" class="btn-primary text-white px-8 py-3 rounded-lg font-semibold flex-1">
+                            Search Routes
+                        </button>
+                        <button id="swap-locations" class="bg-gray-100 text-gray-700 px-6 py-3 rounded-lg font-semibold hover:bg-gray-200 transition-colors">
+                            ↕️ Swap
+                        </button>
+                        <button id="use-current-location" class="bg-orange-500 text-white px-6 py-3 rounded-lg font-semibold hover:bg-orange-600 transition-colors">
+                            📍 Current Location
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map and Route Options -->
+            <div class="grid lg:grid-cols-3 gap-8">
+                <!-- Map -->
+                <div class="lg:col-span-2">
+                    <div id="route-map" class="map-container scroll-reveal"></div>
+                    
+                    <!-- Route Comparison Chart -->
+                    <div class="mt-8 bg-white rounded-xl p-6 shadow-lg scroll-reveal">
+                        <h3 class="font-semibold text-xl mb-4 text-gray-800">Route Comparison</h3>
+                        <div id="comparison-chart" style="height: 300px;"></div>
+                    </div>
+                </div>
+
+                <!-- Route Options -->
+                <div class="space-y-4">
+                    <div class="bg-white rounded-xl p-6 shadow-lg scroll-reveal">
+                        <h3 class="font-semibold text-xl mb-4 text-gray-800">Available Routes</h3>
+                        <div id="route-options" class="space-y-4">
+                            <!-- Route options will be dynamically generated -->
+                        </div>
+                    </div>
+
+                    <!-- Filters -->
+                    <div class="bg-white rounded-xl p-6 shadow-lg scroll-reveal">
+                        <h3 class="font-semibold text-lg mb-4 text-gray-800">Filters</h3>
+                        <div class="space-y-3">
+                            <label class="flex items-center">
+                                <input type="checkbox" class="route-filter" data-filter="shared" checked 
+                                       class="w-4 h-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <span class="ml-2 text-sm text-gray-700">Shared Autos</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" class="route-filter" data-filter="private" checked 
+                                       class="w-4 h-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <span class="ml-2 text-sm text-gray-700">Private Autos</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" class="route-filter" data-filter="available" 
+                                       class="w-4 h-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <span class="ml-2 text-sm text-gray-700">Available Now</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Saved Routes -->
+                    <div class="bg-white rounded-xl p-6 shadow-lg scroll-reveal">
+                        <h3 class="font-semibold text-lg mb-4 text-gray-800">Saved Routes</h3>
+                        <div id="saved-routes" class="space-y-2">
+                            <div class="p-3 bg-gray-50 rounded-lg">
+                                <div class="font-medium text-sm">Home → Office</div>
+                                <div class="text-xs text-gray-600">Usually takes 15 mins</div>
+                            </div>
+                            <div class="p-3 bg-gray-50 rounded-lg">
+                                <div class="font-medium text-sm">Office → Market</div>
+                                <div class="text-xs text-gray-600">Usually takes 8 mins</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Schedule Recommendations -->
+    <section class="py-16 bg-gray-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12 scroll-reveal">
+                <h2 class="font-display font-bold text-3xl md:text-4xl text-gray-800 mb-4">
+                    Smart Schedule Recommendations
+                </h2>
+                <p class="text-xl text-gray-600">
+                    Optimize your travel time with AI-powered scheduling insights
+                </p>
+            </div>
+            
+            <div class="grid md:grid-cols-3 gap-8">
+                <div class="bg-white rounded-xl p-6 shadow-lg scroll-reveal">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mr-4">
+                            <span class="text-green-600 text-xl">🌅</span>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-lg text-gray-800">Morning Peak</h3>
+                            <p class="text-sm text-gray-600">8:00 - 10:00 AM</p>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-sm text-gray-600">Average Wait</span>
+                            <span class="font-medium">3-5 mins</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm text-gray-600">Crowd Level</span>
+                            <span class="font-medium text-orange-500">High</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm text-gray-600">Recommendation</span>
+                            <span class="font-medium">Leave 10 mins early</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl p-6 shadow-lg scroll-reveal">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mr-4">
+                            <span class="text-blue-600 text-xl">☀️</span>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-lg text-gray-800">Mid-Day</h3>
+                            <p class="text-sm text-gray-600">11:00 AM - 4:00 PM</p>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-sm text-gray-600">Average Wait</span>
+                            <span class="font-medium">1-2 mins</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm text-gray-600">Crowd Level</span>
+                            <span class="font-medium text-green-500">Low</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm text-gray-600">Recommendation</span>
+                            <span class="font-medium">Best time to travel</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl p-6 shadow-lg scroll-reveal">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center mr-4">
+                            <span class="text-orange-600 text-xl">🌆</span>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-lg text-gray-800">Evening Peak</h3>
+                            <p class="text-sm text-gray-600">5:00 - 8:00 PM</p>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-sm text-gray-600">Average Wait</span>
+                            <span class="font-medium">4-6 mins</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm text-gray-600">Crowd Level</span>
+                            <span class="font-medium text-red-500">Very High</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm text-gray-600">Recommendation</span>
+                            <span class="font-medium">Consider alternative routes</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="py-20 bg-gradient-to-r from-teal-600 to-teal-700">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <div class="scroll-reveal">
+                <h2 class="font-display font-bold text-3xl md:text-4xl text-white mb-6">
+                    Ready to Optimize Your Route?
+                </h2>
+                <p class="text-xl text-teal-100 mb-8">
+                    Start planning smarter journeys with real-time insights and community data
+                </p>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <button class="bg-white text-teal-700 px-8 py-4 rounded-lg font-semibold text-lg hover:bg-gray-100 transition-colors">
+                        Save This Route
+                    </button>
+                    <button class="border-2 border-white text-white px-8 py-4 rounded-lg font-semibold text-lg hover:bg-white hover:text-teal-700 transition-all">
+                        Share Route
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <div class="flex items-center justify-center space-x-2 mb-4">
+                    <div class="w-8 h-8 bg-gradient-to-r from-teal-600 to-teal-700 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-sm">AR</span>
+                    </div>
+                    <span class="font-display font-bold text-xl">AutoRoute</span>
+                </div>
+                <p class="text-gray-400 mb-6">
+                    Empowering urban mobility through community-driven transport discovery
+                </p>
+                <div class="text-sm text-gray-500">
+                    © 2024 AutoRoute. Built for the future of urban transport in India.
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Route Planning Page JavaScript
+        class RoutePlanner {
+            constructor() {
+                this.map = null;
+                this.routeData = [];
+                this.selectedRoute = null;
+                this.chart = null;
+                this.init();
+            }
+
+            init() {
+                this.initializeMap();
+                this.generateRouteData();
+                this.setupEventListeners();
+                this.initializeChart();
+                this.initializeScrollReveal();
+            }
+
+            initializeMap() {
+                if (document.getElementById('route-map')) {
+                    this.map = L.map('route-map').setView([28.6139, 77.2090], 13);
+                    
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '© OpenStreetMap contributors'
+                    }).addTo(this.map);
+
+                    // Add sample route lines
+                    this.addRouteLines();
+                }
+            }
+
+            addRouteLines() {
+                const routes = [
+                    [[28.6139, 77.2090], [28.6200, 77.2100], [28.6250, 77.2150]],
+                    [[28.6139, 77.2090], [28.6150, 77.2050], [28.6180, 77.2000]],
+                    [[28.6139, 77.2090], [28.6100, 77.2080], [28.6080, 77.2120]]
+                ];
+
+                const colors = ['#FF6B35', '#0D4F4C', '#F7D060'];
+
+                routes.forEach((route, index) => {
+                    L.polyline(route, {
+                        color: colors[index],
+                        weight: 4,
+                        opacity: 0.8
+                    }).addTo(this.map);
+                });
+            }
+
+            generateRouteData() {
+                this.routeData = [
+                    {
+                        id: 1,
+                        type: 'Shared Auto',
+                        from: 'Connaught Place',
+                        to: 'India Gate',
+                        distance: '2.5 km',
+                        time: '8 mins',
+                        fare: '₹20',
+                        availability: 85,
+                        waitTime: '2 mins',
+                        crowdLevel: 'Medium',
+                        color: '#FF6B35'
+                    },
+                    {
+                        id: 2,
+                        type: 'Private Auto',
+                        from: 'Connaught Place',
+                        to: 'India Gate',
+                        distance: '2.5 km',
+                        time: '6 mins',
+                        fare: '₹80',
+                        availability: 95,
+                        waitTime: '1 min',
+                        crowdLevel: 'Low',
+                        color: '#0D4F4C'
+                    },
+                    {
+                        id: 3,
+                        type: 'Shared Auto',
+                        from: 'Connaught Place',
+                        to: 'India Gate',
+                        distance: '3.1 km',
+                        time: '10 mins',
+                        fare: '₹15',
+                        availability: 60,
+                        waitTime: '4 mins',
+                        crowdLevel: 'High',
+                        color: '#F7D060'
+                    }
+                ];
+
+                this.renderRouteOptions();
+            }
+
+            renderRouteOptions() {
+                const container = document.getElementById('route-options');
+                if (!container) return;
+
+                container.innerHTML = this.routeData.map(route => `
+                    <div class="route-card bg-gray-50 rounded-lg p-4 cursor-pointer" data-route-id="${route.id}">
+                        <div class="flex justify-between items-start mb-3">
+                            <div>
+                                <h4 class="font-semibold text-gray-800">${route.type}</h4>
+                                <p class="text-sm text-gray-600">${route.from} → ${route.to}</p>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-lg font-bold" style="color: ${route.color}">${route.fare}</div>
+                                <div class="text-xs text-gray-500">${route.distance}</div>
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-2 mb-3">
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Travel Time</span>
+                                <span class="font-medium">${route.time}</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Wait Time</span>
+                                <span class="font-medium">${route.waitTime}</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Availability</span>
+                                <span class="font-medium">${route.availability}%</span>
+                            </div>
+                        </div>
+                        
+                        <div class="comparison-bar mb-2">
+                            <div class="comparison-indicator" style="left: ${route.availability}%"></div>
+                        </div>
+                        
+                        <button class="w-full bg-teal-600 text-white py-2 rounded-lg hover:bg-teal-700 transition-colors">
+                            Select Route
+                        </button>
+                    </div>
+                `).join('');
+
+                // Add click handlers
+                document.querySelectorAll('.route-card').forEach(card => {
+                    card.addEventListener('click', (e) => {
+                        if (e.target.tagName !== 'BUTTON') {
+                            this.selectRoute(parseInt(card.dataset.routeId));
+                        }
+                    });
+                });
+
+                document.querySelectorAll('.route-card button').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const card = e.target.closest('.route-card');
+                        this.selectRoute(parseInt(card.dataset.routeId));
+                    });
+                });
+            }
+
+            selectRoute(routeId) {
+                // Remove previous selection
+                document.querySelectorAll('.route-card').forEach(card => {
+                    card.classList.remove('selected');
+                });
+
+                // Add selection to clicked route
+                const selectedCard = document.querySelector(`[data-route-id="${routeId}"]`);
+                if (selectedCard) {
+                    selectedCard.classList.add('selected');
+                    this.selectedRoute = this.routeData.find(route => route.id === routeId);
+                    
+                    // Update chart
+                    this.updateChart();
+                    
+                    // Show notification
+                    this.showNotification(`Selected ${this.selectedRoute.type} route`, 'success');
+                }
+            }
+
+            initializeChart() {
+                const chartContainer = document.getElementById('comparison-chart');
+                if (!chartContainer) return;
+
+                this.chart = echarts.init(chartContainer);
+                this.updateChart();
+            }
+
+            updateChart() {
+                if (!this.chart) return;
+
+                const option = {
+                    title: {
+                        text: 'Route Comparison',
+                        left: 'center',
+                        textStyle: {
+                            color: '#374151',
+                            fontSize: 16,
+                            fontWeight: 'bold'
+                        }
+                    },
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: {
+                            type: 'shadow'
+                        }
+                    },
+                    legend: {
+                        data: ['Time (mins)', 'Cost (₹)', 'Availability (%)'],
+                        bottom: 10
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: this.routeData.map(route => route.type),
+                        axisLabel: {
+                            color: '#6B7280'
+                        }
+                    },
+                    yAxis: [
+                        {
+                            type: 'value',
+                            name: 'Time/Cost',
+                            axisLabel: {
+                                color: '#6B7280'
+                            }
+                        },
+                        {
+                            type: 'value',
+                            name: 'Availability (%)',
+                            max: 100,
+                            axisLabel: {
+                                color: '#6B7280'
+                            }
+                        }
+                    ],
+                    series: [
+                        {
+                            name: 'Time (mins)',
+                            type: 'bar',
+                            data: this.routeData.map(route => parseInt(route.time)),
+                            itemStyle: {
+                                color: '#FF6B35'
+                            }
+                        },
+                        {
+                            name: 'Cost (₹)',
+                            type: 'bar',
+                            data: this.routeData.map(route => parseInt(route.fare.replace('₹', ''))),
+                            itemStyle: {
+                                color: '#0D4F4C'
+                            }
+                        },
+                        {
+                            name: 'Availability (%)',
+                            type: 'line',
+                            yAxisIndex: 1,
+                            data: this.routeData.map(route => route.availability),
+                            itemStyle: {
+                                color: '#F7D060'
+                            },
+                            lineStyle: {
+                                width: 3
+                            }
+                        }
+                    ]
+                };
+
+                this.chart.setOption(option);
+            }
+
+            setupEventListeners() {
+                // Mobile menu
+                const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+                if (mobileMenuBtn) {
+                    mobileMenuBtn.addEventListener('click', () => {
+                        // Toggle mobile menu
+                        console.log('Mobile menu clicked');
+                    });
+                }
+
+                // Search routes
+                const searchBtn = document.getElementById('search-routes');
+                if (searchBtn) {
+                    searchBtn.addEventListener('click', () => {
+                        this.searchRoutes();
+                    });
+                }
+
+                // Swap locations
+                const swapBtn = document.getElementById('swap-locations');
+                if (swapBtn) {
+                    swapBtn.addEventListener('click', () => {
+                        this.swapLocations();
+                    });
+                }
+
+                // Use current location
+                const currentLocationBtn = document.getElementById('use-current-location');
+                if (currentLocationBtn) {
+                    currentLocationBtn.addEventListener('click', () => {
+                        this.useCurrentLocation();
+                    });
+                }
+
+                // Filter checkboxes
+                document.querySelectorAll('.route-filter').forEach(checkbox => {
+                    checkbox.addEventListener('change', () => {
+                        this.applyFilters();
+                    });
+                });
+            }
+
+            searchRoutes() {
+                const fromLocation = document.getElementById('from-location').value;
+                const toLocation = document.getElementById('to-location').value;
+                
+                if (!fromLocation || !toLocation) {
+                    this.showNotification('Please enter both locations', 'error');
+                    return;
+                }
+
+                this.showNotification('Searching for routes...', 'info');
+                
+                // Simulate search delay
+                setTimeout(() => {
+                    this.generateRouteData();
+                    this.showNotification(`Found ${this.routeData.length} routes`, 'success');
+                }, 1000);
+            }
+
+            swapLocations() {
+                const fromInput = document.getElementById('from-location');
+                const toInput = document.getElementById('to-location');
+                const temp = fromInput.value;
+                fromInput.value = toInput.value;
+                toInput.value = temp;
+            }
+
+            useCurrentLocation() {
+                const fromInput = document.getElementById('from-location');
+                fromInput.value = 'Current Location';
+                this.showNotification('Using current location', 'success');
+            }
+
+            applyFilters() {
+                const filters = Array.from(document.querySelectorAll('.route-filter:checked'))
+                    .map(cb => cb.dataset.filter);
+                
+                console.log('Applied filters:', filters);
+                this.showNotification(`Filtered by: ${filters.join(', ')}`, 'info');
+            }
+
+            initializeScrollReveal() {
+                const observerOptions = {
+                    threshold: 0.1,
+                    rootMargin: '0px 0px -50px 0px'
+                };
+
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            entry.target.classList.add('revealed');
+                        }
+                    });
+                }, observerOptions);
+
+                document.querySelectorAll('.scroll-reveal').forEach(el => {
+                    observer.observe(el);
+                });
+            }
+
+            showNotification(message, type = 'info') {
+                const notification = document.createElement('div');
+                notification.className = `fixed top-20 right-4 z-50 p-4 rounded-lg shadow-lg max-w-sm transform translate-x-full transition-transform duration-300 ${
+                    type === 'success' ? 'bg-green-500 text-white' : 
+                    type === 'error' ? 'bg-red-500 text-white' : 
+                    'bg-blue-500 text-white'
+                }`;
+                notification.textContent = message;
+                
+                document.body.appendChild(notification);
+                
+                setTimeout(() => {
+                    notification.style.transform = 'translateX(0)';
+                }, 100);
+                
+                setTimeout(() => {
+                    notification.style.transform = 'translateX(100%)';
+                    setTimeout(() => {
+                        document.body.removeChild(notification);
+                    }, 300);
+                }, 3000);
+            }
+        }
+
+        // Initialize when DOM is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            new RoutePlanner();
+        });
+    </script>
+</body>
+</html>
